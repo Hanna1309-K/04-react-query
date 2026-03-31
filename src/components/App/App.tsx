@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import toast, { Toaster } from "react-hot-toast";
 import styles from "./App.module.css";
 
@@ -9,50 +9,38 @@ import Loader from "../Loader/Loader";
 import ErrorMessage from "../ErrorMessage/ErrorMessage";
 import MovieModal from "../MovieModal/MovieModal";
 
-// ✅ ФІКС для react-paginate (Vite)
+import { fetchMovies } from "../../services/movieService";
+import type { MoviesResponse } from "../../services/movieService";
+import type { Movie } from "../../types/movie";
+
+// React Paginate workaround для Vite
 import type { ComponentType } from "react";
 import ReactPaginateModule from "react-paginate";
 import type { ReactPaginateProps } from "react-paginate";
 
 type ModuleWithDefault<T> = { default: T };
-const ReactPaginate = (
-    ReactPaginateModule as unknown as ModuleWithDefault<ComponentType<ReactPaginateProps>>
-).default;
-
-import { fetchMovies } from "../../services/movieService";
-import type { MoviesResponse } from "../../services/movieService";
-import type { Movie } from "../../types/movie";
+const ReactPaginate = (ReactPaginateModule as unknown as ModuleWithDefault<ComponentType<ReactPaginateProps>>).default;
 
 export default function App() {
     const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
     const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
-    const queryClient = useQueryClient();
-
-    const {
-        data,
-        isLoading,
-        isError,
-        isFetching,
-        isSuccess,
-    } = useQuery<MoviesResponse, Error>({
+    const { data, isLoading, isError, isFetching, isSuccess } = useQuery<MoviesResponse>({
         queryKey: ["movies", query, page],
         queryFn: () => fetchMovies(query, page),
         enabled: query !== "",
-        keepPreviousData: true, // ✅ безшовна пагінація
-        staleTime: 1000 * 60, // дані живуть 1 хвилину
     });
 
     const movies: Movie[] = data?.results || [];
-    const totalPages = data?.total_pages || 0;
+    const totalPages: number = data?.total_pages || 0;
 
-    // ✅ toast, якщо пошук успішний, але фільмів немає
+    // Якщо пошук завершився, а фільмів немає
     useEffect(() => {
         if (isSuccess && query && movies.length === 0) {
-            toast.error("No movies found for your search query.");
+            toast.error("No movies found for your search.");
         }
-    }, [isSuccess, movies.length, query]);
+    }, [isSuccess, query, movies.length]);
 
     const handleSearch = (newQuery: string) => {
         setQuery(newQuery);
@@ -61,14 +49,13 @@ export default function App() {
 
     return (
         <div className={styles.app}>
-            <Toaster position="top-right" reverseOrder={false} />
+            <Toaster position="top-right" />
             <SearchBar onSubmit={handleSearch} />
 
-            {isLoading && <Loader />}
+            {(isLoading || isFetching) && <Loader />}
             {isError && <ErrorMessage />}
 
-            {/* ✅ ПАГІНАЦІЯ ЗВЕРХУ */}
-            {totalPages > 1 && (
+            {movies.length > 0 && totalPages > 1 && (
                 <div className={styles.paginationContainer}>
                     <ReactPaginate
                         pageCount={totalPages}
@@ -97,9 +84,6 @@ export default function App() {
                     onClose={() => setSelectedMovie(null)}
                 />
             )}
-
-            {/* ✅ Опціонально: індикатор fetch (background loading) */}
-            {isFetching && !isLoading && <div className={styles.fetching}>Loading...</div>}
         </div>
     );
 }
