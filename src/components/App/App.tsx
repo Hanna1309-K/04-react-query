@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import toast, { Toaster } from "react-hot-toast";
 import styles from "./App.module.css";
 
@@ -13,29 +13,41 @@ import { fetchMovies } from "../../services/movieService";
 import type { MoviesResponse } from "../../services/movieService";
 import type { Movie } from "../../types/movie";
 
-// React Paginate workaround для Vite
+// ✅ React Paginate fix (Vite)
 import type { ComponentType } from "react";
 import ReactPaginateModule from "react-paginate";
 import type { ReactPaginateProps } from "react-paginate";
 
 type ModuleWithDefault<T> = { default: T };
-const ReactPaginate = (ReactPaginateModule as unknown as ModuleWithDefault<ComponentType<ReactPaginateProps>>).default;
+
+const ReactPaginate = (
+    ReactPaginateModule as unknown as ModuleWithDefault<ComponentType<ReactPaginateProps>>
+).default;
 
 export default function App() {
     const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
     const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
-    const { data, isLoading, isError, isFetching, isSuccess } = useQuery<MoviesResponse>({
+    const {
+        data,
+        isLoading,
+        isError,
+        isFetching,
+        isSuccess,
+    } = useQuery<MoviesResponse>({
         queryKey: ["movies", query, page],
         queryFn: () => fetchMovies(query, page),
         enabled: query !== "",
+
+        // ✅ ОЦЕ ТЕ, ЩО ХОЧЕ МЕНТОР
+        placeholderData: keepPreviousData,
     });
 
-    const movies: Movie[] = data?.results || [];
-    const totalPages: number = data?.total_pages || 0;
+    const movies: Movie[] = data?.results ?? [];
+    const totalPages: number = data?.total_pages ?? 0;
 
-    // Якщо пошук завершився, а фільмів немає
+    // ✅ toast якщо нічого не знайдено
     useEffect(() => {
         if (isSuccess && query && movies.length === 0) {
             toast.error("No movies found for your search.");
@@ -50,11 +62,13 @@ export default function App() {
     return (
         <div className={styles.app}>
             <Toaster position="top-right" />
+
             <SearchBar onSubmit={handleSearch} />
 
             {(isLoading || isFetching) && <Loader />}
             {isError && <ErrorMessage />}
 
+            {/* ✅ ПАГІНАЦІЯ ЗВЕРХУ */}
             {movies.length > 0 && totalPages > 1 && (
                 <div className={styles.paginationContainer}>
                     <ReactPaginate
