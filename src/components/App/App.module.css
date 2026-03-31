@@ -1,3 +1,9 @@
+.paginationContainer {
+    display: flex;
+    justify-content: center;
+    margin: 16px 0;
+}
+
 .pagination {
     display: flex;
     justify-content: center;
